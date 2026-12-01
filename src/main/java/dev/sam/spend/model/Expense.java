@@ -4,16 +4,22 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Objects;
 
+import dev.sam.spend.storage.Identifiable;
+
 public record Expense (
-    long id,
+    Long id,
     BigDecimal amount,
     Category category,
     String note,
     LocalDate date
-) {
+) implements Identifiable<Long> {
+
+    public Expense(BigDecimal amount, Category category, String note, LocalDate date) {
+        this(null, amount, category, note, date);
+    }
 
     public Expense {
-        if(id <= 0) {
+        if(id != null && id <= 0) {
             throw new IllegalArgumentException(
                 "Expense ID must be positive."
             );
@@ -37,5 +43,10 @@ public record Expense (
 
         amount = amount.setScale(2);
         note = note == null ? "" : note.trim();
+    }
+
+    @Override
+    public Long getId() {
+        return id;
     }
 }
