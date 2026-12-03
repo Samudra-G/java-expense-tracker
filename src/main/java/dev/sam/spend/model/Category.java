@@ -3,7 +3,7 @@ package dev.sam.spend.model;
 import java.util.Locale;
 import java.util.Objects;
 
-public final class Category {
+public final class Category implements Comparable<Category>{
     private final String name;
 
     public Category(String name) {
@@ -38,5 +38,10 @@ public final class Category {
     @Override
     public String toString() {
         return name;
+    }
+
+    @Override
+    public int compareTo(Category other) {
+        return this.name.compareTo(other.name());
     }
 }

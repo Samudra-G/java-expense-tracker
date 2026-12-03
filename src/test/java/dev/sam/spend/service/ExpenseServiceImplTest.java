@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -279,6 +283,301 @@ public class ExpenseServiceImplTest {
             () -> service.deleteExpense(expense.id()));
 
         assertEquals("No expense found with id: " + expense.id(), exception.getMessage());
+    }
+
+    /**
+     * listExpenses() tests
+     */
+    @Test
+    void shouldReturnEmptyListWhenNoExpensesExist() {
+        assertEquals(List.of(), service.listExpenses());
+    }
+
+    @Test
+    void shouldReturnAllExpensesWhenNoFiltersGiven() {
+        Expense e1 = addExpense("10", new Category("food"), VALID_NOTE, LocalDate.of(2026, 11, 5));
+        Expense e2 = addExpense("20", new Category("travel"), VALID_NOTE, LocalDate.of(2026, 12, 1));
+        Expense e3 = addExpense("30", new Category("rent"), VALID_NOTE, LocalDate.of(2025, 3, 9));
+
+        assertSameExpenses(List.of(e1, e2, e3), service.listExpenses());
+        assertSameExpenses(List.of(e1, e2, e3), service.listExpenses(null, null));
+    }
+
+    @Test
+    void shouldFilterByMonth() {
+        Expense nov1 = addExpense("10", new Category("food"), VALID_NOTE, LocalDate.of(2026, 11, 5));
+        Expense nov2 = addExpense("20", new Category("travel"), VALID_NOTE, LocalDate.of(2026, 11, 20));
+        addExpense("30", new Category("food"), VALID_NOTE, LocalDate.of(2026, 12, 1));
+
+        List<Expense> result = service.listExpenses(YearMonth.of(2026, 11));
+
+        assertSameExpenses(List.of(nov1, nov2), result);
+    }
+
+    @Test
+    void shouldFilterByCategory() {
+        Expense food1 = addExpense("10", new Category("food"), VALID_NOTE, LocalDate.of(2026, 11, 5));
+        Expense food2 = addExpense("20", new Category("food"), VALID_NOTE, LocalDate.of(2026, 12, 1));
+        addExpense("30", new Category("travel"), VALID_NOTE, LocalDate.of(2026, 11, 5));
+
+        List<Expense> result = service.listExpenses(new Category("food"));
+
+        assertSameExpenses(List.of(food1, food2), result);
+    }
+
+    @Test
+    void shouldFilterByMonthAndCategory() {
+        Expense match = addExpense("10", new Category("food"), VALID_NOTE, LocalDate.of(2026, 11, 5));
+        addExpense("20", new Category("food"), VALID_NOTE, LocalDate.of(2026, 12, 1));   // wrong month
+        addExpense("30", new Category("travel"), VALID_NOTE, LocalDate.of(2026, 11, 5)); // wrong category
+        addExpense("40", new Category("travel"), VALID_NOTE, LocalDate.of(2026, 12, 1)); // both wrong
+
+        List<Expense> result = service.listExpenses(YearMonth.of(2026, 11), new Category("food"));
+
+        assertSameExpenses(List.of(match), result);
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenNothingMatchesFilters() {
+        addExpense("10", new Category("food"), VALID_NOTE, LocalDate.of(2026, 11, 5));
+
+        assertEquals(List.of(), service.listExpenses(YearMonth.of(2024, 1)));
+        assertEquals(List.of(), service.listExpenses(new Category("travel")));
+        assertEquals(List.of(), service.listExpenses(YearMonth.of(2026, 11), new Category("travel")));
+    }
+
+    @Test
+    void shouldNotMatchSameMonthInDifferentYear() {
+        Expense thisYear = addExpense("10", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 15));
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2025, 11, 15));
+
+        List<Expense> result = service.listExpenses(YearMonth.of(2026, 11));
+
+        assertSameExpenses(List.of(thisYear), result);
+    }
+
+    @Test
+    void shouldIncludeFirstAndLastDayOfMonth() {
+        Expense first = addExpense("10", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 1));
+        Expense last = addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 30));
+        addExpense("30", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 31));
+        addExpense("40", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 12, 1));
+
+        List<Expense> result = service.listExpenses(YearMonth.of(2026, 11));
+
+        assertSameExpenses(List.of(first, last), result);
+    }
+
+    @Test
+    void shouldNotListDeletedExpenses() {
+        Expense kept = addExpense("10", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+        Expense removed = addExpense("20", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+
+        service.deleteExpense(removed.id());
+
+        assertSameExpenses(List.of(kept), service.listExpenses());
+    }
+
+    /**
+     * getTotal() tests
+     */
+    @Test
+    void shouldGetTotalAcrossAllExpenses() {
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 30));
+        addExpense("30", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 31));
+        addExpense("40", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 12, 1));
+
+        BigDecimal totalExpense = service.getTotal();
+        assertEquals(new BigDecimal("90.00"), totalExpense);
+    }
+
+    @Test
+    void shouldGetTotalAcrossSpecifiedMonth() {
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 30));
+        addExpense("30", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 31));
+        addExpense("50", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 5));
+        addExpense("70", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 21));
+        addExpense("40", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 12, 1));
+
+        BigDecimal totalExpense = service.getTotal(YearMonth.of(2026, 10));
+        assertEquals(new BigDecimal("150.00"), totalExpense);
+    }
+
+    @Test
+    void shouldGetZeroForEmptyRepository() {
+        assertEquals(BigDecimal.ZERO, service.getTotal());
+    }
+
+    @Test
+    void shouldGetZeroForNoMatch() {
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 30));
+        addExpense("30", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 31));
+
+        assertEquals(BigDecimal.ZERO, service.getTotal(YearMonth.of(2026, 9)));
+    }
+
+    @Test
+    void shouldNotLoseDecimalPrecision() {
+        addExpense("0.5", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 5));
+        addExpense("0.01", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 21));
+        addExpense("40", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 12, 1));
+
+        assertEquals(new BigDecimal("40.51"), service.getTotal());
+        assertEquals(new BigDecimal("0.51"), service.getTotal(YearMonth.of(2026, 10)));
+    }
+
+    /**
+     * getSummaryByCategory() tests
+     */
+    @Test
+    void shouldGroupExpensesByCategory() {
+        addExpense("10", new Category("food"), VALID_NOTE, VALID_DATE);
+        addExpense("20", new Category("travel"), VALID_NOTE, VALID_DATE);
+        addExpense("30", new Category("food"), VALID_NOTE, VALID_DATE);
+
+        Map<Category, BigDecimal> summary = service.getSummaryByCategory(null);
+
+        assertEquals(Set.of(new Category("food"), new Category("travel")), summary.keySet());
+    }
+
+    @Test
+    void shouldSumAmountsWithinEachCategory() {
+        addExpense("10.25", new Category("food"), VALID_NOTE, VALID_DATE);
+        addExpense("30.50", new Category("food"), VALID_NOTE, VALID_DATE);
+        addExpense("20", new Category("travel"), VALID_NOTE, VALID_DATE);
+
+        Map<Category, BigDecimal> summary = service.getSummaryByCategory(null);
+
+        assertEquals(
+            Map.of(
+                new Category("food"), new BigDecimal("40.75"),
+                new Category("travel"), new BigDecimal("20.00")),
+            summary);
+    }
+
+    @Test
+    void shouldFilterSummaryByMonth() {
+        addExpense("10", new Category("food"), VALID_NOTE, LocalDate.of(2026, 11, 1));
+        addExpense("20", new Category("food"), VALID_NOTE, LocalDate.of(2026, 11, 30));
+        addExpense("30", new Category("food"), VALID_NOTE, LocalDate.of(2026, 12, 1));
+        addExpense("40", new Category("food"), VALID_NOTE, LocalDate.of(2025, 11, 15));
+        addExpense("50", new Category("travel"), VALID_NOTE, LocalDate.of(2026, 10, 31));
+
+        Map<Category, BigDecimal> summary = service.getSummaryByCategory(YearMonth.of(2026, 11));
+
+        assertEquals(Map.of(new Category("food"), new BigDecimal("30.00")), summary);
+    }
+
+    @Test
+    void shouldReturnEmptyMapWhenNoExpensesMatch() {
+        assertEquals(Map.of(), service.getSummaryByCategory(null));
+
+        addExpense("10", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 5));
+
+        assertEquals(Map.of(), service.getSummaryByCategory(YearMonth.of(2026, 9)));
+    }
+
+    @Test
+    void shouldTreatCategoryNamesCaseInsensitively() {
+        assertEquals(new Category("food"), new Category("Food"));
+
+        addExpense("10", new Category("Food"), VALID_NOTE, VALID_DATE);
+        addExpense("20", new Category("food"), VALID_NOTE, VALID_DATE);
+
+        Map<Category, BigDecimal> summary = service.getSummaryByCategory(null);
+
+        assertEquals(1, summary.size());
+        assertEquals(new BigDecimal("30.00"), summary.get(new Category("FOOD")));
+    }
+
+    @Test
+    void shouldReturnCategoriesInAlphabeticalOrder() {
+        addExpense("10", new Category("travel"), VALID_NOTE, VALID_DATE);
+        addExpense("20", new Category("food"), VALID_NOTE, VALID_DATE);
+        addExpense("30", new Category("rent"), VALID_NOTE, VALID_DATE);
+
+        Map<Category, BigDecimal> summary = service.getSummaryByCategory(null);
+
+        assertEquals(
+            List.of(new Category("food"), new Category("rent"), new Category("travel")),
+            List.copyOf(summary.keySet()));
+    }
+
+    /**
+     * getTopExpenses() tests
+     */
+    @Test
+    void shouldReturnHighestExpensesFirst() {
+        Expense medium = addExpense("50", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+        Expense large = addExpense("100", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+        Expense small = addExpense("9", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+
+        assertEquals(List.of(large, medium, small), service.getTopExpenses(3));
+    }
+
+    @Test
+    void shouldRespectRequestedLimit() {
+        addExpense("10", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+        Expense largest = addExpense("40", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+        Expense secondLargest = addExpense("30", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+
+        assertEquals(List.of(largest, secondLargest), service.getTopExpenses(2));
+    }
+
+    @Test
+    void shouldReturnAllTopExpensesWhenFewerThanLimit() {
+        Expense small = addExpense("10", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+        Expense large = addExpense("20", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+
+        assertEquals(List.of(large, small), service.getTopExpenses(10));
+    }
+
+    @Test
+    void shouldRejectZeroLimit() {
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> service.getTopExpenses(0));
+
+        assertEquals("Limit cannot be less than one.", exception.getMessage());
+    }
+
+    @Test
+    void shouldRejectNegativeLimit() {
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> service.getTopExpenses(-1));
+
+        assertEquals("Limit cannot be less than one.", exception.getMessage());
+    }
+
+    @Test
+    void shouldBreakAmountTiesUsingDateThenId() {
+        Expense newerDate = addExpense("50", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 20));
+        Expense olderLowerId = addExpense("50", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 10));
+        Expense olderHigherId = addExpense("50", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 10));
+
+        assertEquals(
+            List.of(newerDate, olderHigherId, olderLowerId),
+            service.getTopExpenses(3));
+    }
+
+    @Test
+    void shouldReturnUnmodifiableList() {
+        Expense expense = addExpense("10", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+
+        List<Expense> result = service.getTopExpenses(1);
+
+        assertThrows(UnsupportedOperationException.class, () -> result.add(expense));
+        assertThrows(UnsupportedOperationException.class, () -> result.remove(0));
+    }
+
+    /**
+     * Compares ignoring order, since findAll() order depends on the backing map.
+     */
+    private void assertSameExpenses(List<Expense> expected, List<Expense> actual) {
+        assertEquals(expected.size(), actual.size());
+        assertEquals(Set.copyOf(expected), Set.copyOf(actual));
     }
 
     /**

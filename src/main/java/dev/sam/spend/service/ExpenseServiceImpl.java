@@ -2,7 +2,13 @@ package dev.sam.spend.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import dev.sam.spend.exception.ExpenseNotFoundException;
 import dev.sam.spend.model.Category;
@@ -25,10 +31,6 @@ public class ExpenseServiceImpl implements ExpenseService{
         Expense expense = new Expense(amount, category, note, effectiveDate);
 
         return repository.save(expense);
-    }
-
-    public Expense addExpense(BigDecimal amount, Category category, String note) {
-        return addExpense(amount, category, note, null);
     }
 
     public Expense getExpense(Long id) {
@@ -55,4 +57,45 @@ public class ExpenseServiceImpl implements ExpenseService{
         repository.deleteById(existing.id());
         return existing;
     }
+
+    public List<Expense> listExpenses(YearMonth month, Category category) {
+        return repository.findAll().stream()
+            .filter(e -> month == null || month.equals(YearMonth.from(e.date())))
+            .filter(e -> category == null || category.equals(e.category()))
+            .toList();
+    }
+
+    public BigDecimal getTotal(YearMonth month) {
+        return repository.findAll().stream()
+            .filter(e -> month == null || month.equals(YearMonth.from(e.date())))
+            .map(Expense::amount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public Map<Category, BigDecimal> getSummaryByCategory(YearMonth month) {
+        return repository.findAll().stream()
+            .filter(e -> month == null || month.equals(YearMonth.from(e.date())))
+            .collect(Collectors.groupingBy(
+                Expense::category,
+                TreeMap::new,
+                Collectors.reducing(BigDecimal.ZERO, Expense::amount, BigDecimal::add)
+            ));
+    }
+
+    public List<Expense> getTopExpenses(int limit) {
+        if(limit <= 0) {
+            throw new IllegalArgumentException("Limit cannot be less than one.");
+        }
+
+        return repository.findAll().stream()
+            .sorted(HIGHEST_FIRST)
+            .limit(limit)
+            .toList();
+    }
+
+    private static final Comparator<Expense> HIGHEST_FIRST =
+        Comparator.comparing(Expense::amount)
+            .thenComparing(Expense::date)
+            .thenComparing(Expense::id)
+            .reversed();
 }
