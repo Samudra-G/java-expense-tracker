@@ -573,6 +573,117 @@ public class ExpenseServiceImplTest {
     }
 
     /**
+     * getSummaryByMonth() tests
+     */
+    @Test
+    void shouldSumAmountsWithinEachMonth() {
+        addExpense("10.25", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 5));
+        addExpense("30.50", new Category("travel"), VALID_NOTE, LocalDate.of(2026, 10, 21));
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 5));
+
+        Map<YearMonth, BigDecimal> summary =
+            service.getSummaryByMonth(YearMonth.of(2026, 10), YearMonth.of(2026, 11));
+
+        assertEquals(
+            Map.of(
+                YearMonth.of(2026, 10), new BigDecimal("40.75"),
+                YearMonth.of(2026, 11), new BigDecimal("20.00")),
+            summary);
+    }
+
+    @Test
+    void shouldIncludeBoundaryDaysAndExcludeOutsideRange() {
+        addExpense("10", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 9, 30));
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 10, 1));
+        addExpense("30", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 30));
+        addExpense("40", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 12, 1));
+
+        Map<YearMonth, BigDecimal> summary =
+            service.getSummaryByMonth(YearMonth.of(2026, 10), YearMonth.of(2026, 11));
+
+        assertEquals(
+            Map.of(
+                YearMonth.of(2026, 10), new BigDecimal("20.00"),
+                YearMonth.of(2026, 11), new BigDecimal("30.00")),
+            summary);
+    }
+
+    @Test
+    void shouldSummarizeSingleMonthWhenFromEqualsTo() {
+        addExpense("10", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 5));
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 12, 1));
+
+        Map<YearMonth, BigDecimal> summary =
+            service.getSummaryByMonth(YearMonth.of(2026, 11), YearMonth.of(2026, 11));
+
+        assertEquals(Map.of(YearMonth.of(2026, 11), new BigDecimal("10.00")), summary);
+    }
+
+    @Test
+    void shouldReturnMonthsInChronologicalOrderAcrossYears() {
+        addExpense("10", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 1, 5));
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2025, 11, 5));
+        addExpense("30", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2025, 12, 5));
+
+        Map<YearMonth, BigDecimal> summary =
+            service.getSummaryByMonth(YearMonth.of(2025, 11), YearMonth.of(2026, 1));
+
+        assertEquals(
+            List.of(YearMonth.of(2025, 11), YearMonth.of(2025, 12), YearMonth.of(2026, 1)),
+            List.copyOf(summary.keySet()));
+    }
+
+    @Test
+    void shouldOmitMonthsWithoutExpenses() {
+        addExpense("10", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 9, 5));
+        addExpense("20", VALID_CATEGORY, VALID_NOTE, LocalDate.of(2026, 11, 5));
+
+        Map<YearMonth, BigDecimal> summary =
+            service.getSummaryByMonth(YearMonth.of(2026, 9), YearMonth.of(2026, 11));
+
+        assertEquals(
+            Set.of(YearMonth.of(2026, 9), YearMonth.of(2026, 11)),
+            summary.keySet());
+    }
+
+    @Test
+    void shouldReturnEmptyMonthSummaryWhenNothingInRange() {
+        YearMonth month = YearMonth.of(2026, 9);
+        assertEquals(Map.of(), service.getSummaryByMonth(month, month));
+
+        addExpense("10", VALID_CATEGORY, VALID_NOTE, VALID_DATE);
+
+        assertEquals(Map.of(), service.getSummaryByMonth(month, month));
+    }
+
+    @Test
+    void shouldRejectNullFromMonth() {
+        NullPointerException exception = assertThrows(
+            NullPointerException.class,
+            () -> service.getSummaryByMonth(null, YearMonth.of(2026, 11)));
+
+        assertEquals("Comparison YearMonth can not be null.", exception.getMessage());
+    }
+
+    @Test
+    void shouldRejectNullToMonth() {
+        NullPointerException exception = assertThrows(
+            NullPointerException.class,
+            () -> service.getSummaryByMonth(YearMonth.of(2026, 11), null));
+
+        assertEquals("Comparison YearMonth can not be null.", exception.getMessage());
+    }
+
+    @Test
+    void shouldRejectFromMonthAfterToMonth() {
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> service.getSummaryByMonth(YearMonth.of(2026, 12), YearMonth.of(2026, 11)));
+
+        assertEquals("from YearMonth cannot be after to", exception.getMessage());
+    }
+
+    /**
      * Compares ignoring order, since findAll() order depends on the backing map.
      */
     private void assertSameExpenses(List<Expense> expected, List<Expense> actual) {

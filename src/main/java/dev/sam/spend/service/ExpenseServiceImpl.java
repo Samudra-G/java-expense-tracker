@@ -98,4 +98,24 @@ public class ExpenseServiceImpl implements ExpenseService{
             .thenComparing(Expense::date)
             .thenComparing(Expense::id)
             .reversed();
+
+    public Map<YearMonth, BigDecimal> getSummaryByMonth(YearMonth from, YearMonth to) {
+        Objects.requireNonNull(from, "Comparison YearMonth can not be null.");
+        Objects.requireNonNull(to, "Comparison YearMonth can not be null.");
+
+        if(from.isAfter(to)) {
+            throw new IllegalArgumentException("from YearMonth cannot be after to");
+        }
+
+        return repository.findAll().stream()
+            .filter(expense -> {
+                YearMonth month = YearMonth.from(expense.date());
+                return !month.isBefore(from) && !month.isAfter(to);
+            })
+            .collect(Collectors.groupingBy(
+                expense -> YearMonth.from(expense.date()),
+                TreeMap::new,
+                Collectors.reducing(BigDecimal.ZERO, Expense::amount, BigDecimal::add)
+            ));
+    }
 }

@@ -39,4 +39,5 @@ public interface ExpenseService {
         return getSummaryByCategory(null);
     }
     List<Expense> getTopExpenses(int limit);
+    Map<YearMonth, BigDecimal> getSummaryByMonth(YearMonth from, YearMonth to);
 }
