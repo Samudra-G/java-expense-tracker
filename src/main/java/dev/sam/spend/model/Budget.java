@@ -3,10 +3,12 @@ package dev.sam.spend.model;
 import java.math.BigDecimal;
 import java.util.Objects;
 
+import dev.sam.spend.storage.Identifiable;
+
 public record Budget(
     Category category,
     BigDecimal limit
-) {
+) implements Identifiable<Category> {
 
     public Budget {
         Objects.requireNonNull(category, "Category cannot be null");
@@ -25,5 +27,10 @@ public record Budget(
         }
 
         limit = limit.setScale(2);
+    }
+
+    @Override
+    public Category getId() {
+        return category();
     }
 }
