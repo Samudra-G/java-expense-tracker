@@ -11,14 +11,14 @@ import dev.sam.spend.model.Category;
 import dev.sam.spend.storage.Repository;
 
 /**
- * BudgetServiceImpl
+ * InMemoryBudgetService
  */
-public class BudgetServiceImpl implements BudgetService {
+public class InMemoryBudgetService implements BudgetService {
 
 	private final Repository<Budget, Category> budgetRepository;
 	private final ExpenseService expenseService;
 
-	public BudgetServiceImpl(
+	public InMemoryBudgetService(
 	    Repository<Budget, Category> budgetRepository,
 		ExpenseService expenseService
 	) {

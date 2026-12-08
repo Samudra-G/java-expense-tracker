@@ -3,9 +3,13 @@ package dev.sam.spend.model;
 import java.util.Locale;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
 public final class Category implements Comparable<Category>{
     private final String name;
 
+    @JsonCreator
     public Category(String name) {
         if(name == null || name.isBlank()) {
             throw new IllegalArgumentException(
@@ -15,6 +19,7 @@ public final class Category implements Comparable<Category>{
         this.name = name.trim().toLowerCase(Locale.ROOT);
     }
 
+    @JsonValue
     public String name() {
         return name;
     }

@@ -3,6 +3,8 @@ package dev.sam.spend.model;
 import java.math.BigDecimal;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import dev.sam.spend.storage.Identifiable;
 
 public record Budget(
@@ -29,6 +31,7 @@ public record Budget(
         limit = limit.setScale(2);
     }
 
+    @JsonIgnore
     @Override
     public Category getId() {
         return category();

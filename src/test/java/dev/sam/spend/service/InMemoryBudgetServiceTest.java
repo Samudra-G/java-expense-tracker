@@ -26,10 +26,10 @@ import dev.sam.spend.storage.InMemoryBudgetRepository;
 import dev.sam.spend.storage.Repository;
 
 /**
- * BudgetServiceImplTest
+ * InMemoryBudgetServiceTest
  */
 @ExtendWith(MockitoExtension.class)
-public class BudgetServiceImplTest {
+public class InMemoryBudgetServiceTest {
 
     private static final YearMonth MONTH = YearMonth.of(2026, 12);
     private static final Category VALID_CATEGORY = new Category("food");
@@ -44,7 +44,7 @@ public class BudgetServiceImplTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryBudgetRepository();
-        service = new BudgetServiceImpl(repository, expenseService);
+        service = new InMemoryBudgetService(repository, expenseService);
     }
 
     /**

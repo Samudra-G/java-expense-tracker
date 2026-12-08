@@ -16,13 +16,13 @@ import dev.sam.spend.model.Expense;
 import dev.sam.spend.storage.Repository;
 
 /**
- * ExpenseServiceImpl
+ * InMemoryExpenseService
  */
-public class ExpenseServiceImpl implements ExpenseService{
+public class InMemoryExpenseService implements ExpenseService{
 
     private final Repository<Expense, Long> repository;
 
-    public ExpenseServiceImpl(Repository<Expense, Long> repository) {
+    public InMemoryExpenseService(Repository<Expense, Long> repository) {
         this.repository = repository;
     }
 

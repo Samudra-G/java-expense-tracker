@@ -20,9 +20,9 @@ import dev.sam.spend.storage.InMemoryExpenseRepository;
 import dev.sam.spend.storage.Repository;
 
 /**
- * ExpenseServiceImplTest
+ * InMemoryExpenseServiceTest
  */
-public class ExpenseServiceImplTest {
+public class InMemoryExpenseServiceTest {
 
     private static final Category VALID_CATEGORY = new Category("food");
     private static final LocalDate VALID_DATE = LocalDate.of(2026, 11, 28);
@@ -34,7 +34,7 @@ public class ExpenseServiceImplTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryExpenseRepository();
-        service = new ExpenseServiceImpl(repository);
+        service = new InMemoryExpenseService(repository);
     }
 
     /**
